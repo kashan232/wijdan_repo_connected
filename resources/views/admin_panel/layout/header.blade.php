@@ -515,13 +515,21 @@
 
                     @endif
 
-                    @if(auth()->user()->email === 'superadmin@gmail.com' || auth()->user()->hasRole('Super Admin'))
+                    @php
+                        $isSuperAdminUser = auth()->user()->email === 'superadmin@gmail.com' || auth()->user()->hasRole('Super Admin');
+                        $isPeriodViewer = auth()->user()->hasRole('period_viewer');
+                    @endphp
+
+                    @if($isSuperAdminUser || ($isPeriodViewer && auth()->user()->can('Period Closing')))
                     <li class="nav-item">
                         <a href="{{ route('period.closing.index') }}" class="nav-link">
                             <i class="menu_icon fas fa-calendar-times"></i>
                             <span class="menu-title">Period Closing</span>
                         </a>
                     </li>
+                    @endif
+
+                    @if($isSuperAdminUser || ($isPeriodViewer && auth()->user()->can('Closed Period Archive')))
                     <li class="nav-item">
                         <a href="{{ route('period.archive.index') }}" class="nav-link">
                             <i class="menu_icon fas fa-archive"></i>
