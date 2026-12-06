@@ -405,9 +405,37 @@ class VendorController extends Controller
     // Get vendor balance by vendor id
     public function getVendorBalance($id)
     {
-        $ledger = VendorLedger::where('vendor_id', $id)->first();
+        $vendor = Vendor::find($id);
+        if (!$vendor) {
+            return response()->json(['closing_balance' => 0]);
+        }
+
+        $opening = (float) ($vendor->opening_balance ?? 0);
+        $totalPurchases = (float) \Illuminate\Support\Facades\DB::table('purchases')
+            ->where('vendor_id', $id)
+            ->sum('net_amount');
+        $totalInwards = (float) \Illuminate\Support\Facades\DB::table('inward_gatepasses')
+            ->where('vendor_id', $id)
+            ->where('bill_status', 'billed')
+            ->sum('net_amount');
+        $totalPurchaseReturns = (float) \Illuminate\Support\Facades\DB::table('purchase_returns')
+            ->where('vendor_id', $id)
+            ->sum('net_amount');
+        $totalInwardReturns = (float) \Illuminate\Support\Facades\DB::table('inward_returns')
+            ->where('vendor_id', $id)
+            ->sum('net_amount');
+        $totalPayments = (float) \Illuminate\Support\Facades\DB::table('vendor_payments')
+            ->where('vendor_id', $id)
+            ->sum('amount');
+
+        $calculatedTrueBalance = $opening
+            + $totalPurchases
+            + $totalInwards
+            - ($totalPurchaseReturns + $totalInwardReturns)
+            - $totalPayments;
+
         return response()->json([
-            'closing_balance' => $ledger ? $ledger->closing_balance : 0
+            'closing_balance' => round($calculatedTrueBalance, 2)
         ]);
     }
 
