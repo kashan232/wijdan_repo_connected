@@ -70,7 +70,7 @@
 
 
     td {
-      padding: 3px 0;
+      padding: 2px 0;
       font-weight: 600;
       vertical-align: top;
     }
@@ -97,7 +97,7 @@
     td.item {
       white-space: normal;
       overflow-wrap: anywhere;
-      line-height: 1.3;
+      line-height: 1.15;
     }
 
     /* ===== TOTAL SUMMARY BOX ===== */
@@ -311,7 +311,7 @@
 
     @page {
       size: 58mm auto;
-      margin: 2mm;
+      margin: 0;
     }
 
     @media print {
@@ -468,23 +468,7 @@
       html2pdf().set(opt).from(element).save();
     }
 
-    function setDynamicPageSize() {
-      const receipt = document.querySelector('.receipt');
-      if (!receipt) return;
-      const heightMm = Math.ceil(receipt.scrollHeight * 0.264583) + 10;
-      let styleEl = document.getElementById('dynamic-page-size');
-      if (!styleEl) {
-        styleEl = document.createElement('style');
-        styleEl.id = 'dynamic-page-size';
-        document.head.appendChild(styleEl);
-      }
-      styleEl.textContent = `@page { size: 58mm ${heightMm}mm; margin: 2mm; }`;
-    }
-
-    window.addEventListener('beforeprint', setDynamicPageSize);
-
     window.onload = function() {
-      setDynamicPageSize();
       window.print();
     };
 
