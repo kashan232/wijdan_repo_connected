@@ -468,7 +468,23 @@
       html2pdf().set(opt).from(element).save();
     }
 
-     window.onload = function() {
+    function setDynamicPageSize() {
+      const receipt = document.querySelector('.receipt');
+      if (!receipt) return;
+      const heightMm = Math.ceil(receipt.scrollHeight * 0.264583) + 10;
+      let styleEl = document.getElementById('dynamic-page-size');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dynamic-page-size';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.textContent = `@page { size: 58mm ${heightMm}mm; margin: 2mm; }`;
+    }
+
+    window.addEventListener('beforeprint', setDynamicPageSize);
+
+    window.onload = function() {
+      setDynamicPageSize();
       window.print();
     };
 
