@@ -265,12 +265,7 @@
       margin-top: 6px;
     }
 
-    @media print {
-      @page {
-        size: 58mm auto;
-        margin: 2mm;
-      }
-    }
+
 
     /* Print button (screen only) */
     .printbar {
@@ -314,42 +309,51 @@
       font-weight: 700;
     }
 
+    @page {
+      size: 58mm auto;
+      margin: 2mm;
+    }
+
     @media print {
-      .printbar {
+      .printbar,
+      .no-print {
         display: none !important;
       }
 
-      @page {
-        size: 58mm auto;
-        margin: 2mm;
+      html,
+      body {
+        width: 58mm;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
       }
 
       .page {
+        display: block !important;
+        width: 58mm;
         padding: 0;
+        margin: 0;
       }
 
       .receipt {
+        width: 100%;
+        max-width: 58mm;
         padding: 0 1mm;
+        margin: 0;
       }
 
-      .receipt,
-      table,
       tr,
       p,
+      .summary-box,
       .footer {
         break-inside: avoid;
+        page-break-inside: avoid;
       }
     }
 
 
     @media screen {
       .no-pdf {
-        display: none;
-      }
-    }
-
-    @media print {
-      .no-print {
         display: none;
       }
     }
