@@ -54,12 +54,11 @@ class ProductController extends Controller
         $search = $request->search;
 
         $products = Product::with([
-            'category_relation',
-            'sub_category_relation',
-            'unit',
-            'brand',
-            'stock',
-            'discountProduct'
+            'category_relation:id,name',
+            'sub_category_relation:id,name',
+            'brand:id,name',
+            'stock:id,product_id,qty',
+            'discountProduct:id,product_id,discount_percentage,final_price'
         ])
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
@@ -75,12 +74,10 @@ class ProductController extends Controller
                 });
             })
             ->orderBy('item_code', 'desc')
-            ->paginate(100);
+            ->paginate(50);
 
-
-        // 🔧 THIS LINE FIXES EVERYTHING
-        $categories = Category::orderBy('id', 'desc')->get();
-        $warehouses = Warehouse::orderBy('id')->get();
+        $categories = Category::select('id', 'name')->orderBy('id', 'desc')->get();
+        $warehouses = Warehouse::select('id', 'warehouse_name')->orderBy('id')->get();
         $defaultStockAsOfDate = config('stock.yearly_closing_date', date('Y-m-d'));
         if ($request->ajax()) {
             return view('admin_panel.product.index', compact('products', 'categories', 'warehouses', 'defaultStockAsOfDate'))->render();
@@ -355,12 +352,11 @@ class ProductController extends Controller
     public function getAllProductsExport()
     {
         $products = Product::with([
-            'category_relation',
-            'sub_category_relation',
-            'unit',
-            'brand',
-            'stock',
-            'discountProduct'
+            'category_relation:id,name',
+            'sub_category_relation:id,name',
+            'brand:id,name',
+            'stock:id,product_id,qty',
+            'discountProduct:id,product_id,discount_percentage,final_price'
         ])
         ->orderBy('item_code', 'desc')
         ->get()

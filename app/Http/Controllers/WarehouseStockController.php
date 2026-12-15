@@ -140,96 +140,47 @@ class WarehouseStockController extends Controller
             );
 
         if ($this->isStockAdmin()) {
-        $purchaseDateFilter = "
-            AND EXISTS (
-                SELECT 1 FROM purchases p
-                WHERE p.id = pi.purchase_id
-                  AND p.deleted_at IS NULL
-                  AND p.purchase_date <= '{$closingEndDate}'
-            )";
-        $inwardDateFilter = "
-            AND ig.gatepass_date <= '{$closingEndDate}'";
+            $purchaseAgg = DB::table('purchase_items as pi')
+                ->join('purchases as p', 'p.id', '=', 'pi.purchase_id')
+                ->selectRaw('pi.product_id, SUM(pi.price * pi.qty) as total_val, SUM(pi.qty) as total_qty')
+                ->where('pi.price', '>', 0)
+                ->where('pi.qty', '>', 0)
+                ->whereNull('p.deleted_at')
+                ->where('p.purchase_date', '<=', $closingEndDate)
+                ->groupBy('pi.product_id');
 
-        $query->selectRaw("
-            COALESCE(
-                NULLIF(
-                    (
-                        COALESCE((
-                            SELECT SUM(pi.price * pi.qty)
-                            FROM purchase_items pi
-                            WHERE pi.product_id = products.id
-                              AND pi.price > 0
-                              AND pi.qty > 0
-                              {$purchaseDateFilter}
-                        ), 0)
-                        +
-                        COALESCE((
-                            SELECT SUM(igi.price * igi.qty)
-                            FROM inward_gatepass_items igi
-                            INNER JOIN inward_gatepasses ig ON ig.id = igi.inward_gatepass_id
-                            WHERE igi.product_id = products.id
-                              AND igi.price > 0
-                              AND igi.qty > 0
-                              AND ig.status = 'linked'
-                              AND ig.bill_status = 'billed'
-                              {$inwardDateFilter}
-                        ), 0)
-                    )
-                    /
+            $inwardAgg = DB::table('inward_gatepass_items as igi')
+                ->join('inward_gatepasses as ig', 'ig.id', '=', 'igi.inward_gatepass_id')
+                ->selectRaw('igi.product_id, SUM(igi.price * igi.qty) as total_val, SUM(igi.qty) as total_qty')
+                ->where('igi.price', '>', 0)
+                ->where('igi.qty', '>', 0)
+                ->where('ig.status', 'linked')
+                ->where('ig.bill_status', 'billed')
+                ->where('ig.gatepass_date', '<=', $closingEndDate)
+                ->groupBy('igi.product_id');
+
+            $query->leftJoinSub($purchaseAgg, 'p_agg', 'p_agg.product_id', '=', 'products.id')
+                ->leftJoinSub($inwardAgg, 'ig_agg', 'ig_agg.product_id', '=', 'products.id');
+
+            $query->selectRaw("
+                COALESCE(
                     NULLIF(
-                        (
-                            COALESCE((
-                                SELECT SUM(pi.qty)
-                                FROM purchase_items pi
-                                WHERE pi.product_id = products.id
-                                  AND pi.price > 0
-                                  AND pi.qty > 0
-                                  {$purchaseDateFilter}
-                            ), 0)
-                            +
-                            COALESCE((
-                                SELECT SUM(igi.qty)
-                                FROM inward_gatepass_items igi
-                                INNER JOIN inward_gatepasses ig ON ig.id = igi.inward_gatepass_id
-                                WHERE igi.product_id = products.id
-                                  AND igi.price > 0
-                                  AND igi.qty > 0
-                                  AND ig.status = 'linked'
-                                  AND ig.bill_status = 'billed'
-                                  {$inwardDateFilter}
-                            ), 0)
-                        ),
+                        (COALESCE(p_agg.total_val, 0) + COALESCE(ig_agg.total_val, 0))
+                        / NULLIF((COALESCE(p_agg.total_qty, 0) + COALESCE(ig_agg.total_qty, 0)), 0),
                         0
                     ),
+                    NULLIF(CAST(products.wholesale_price AS DECIMAL(12,2)), 0),
                     0
-                ),
-                NULLIF(CAST(products.wholesale_price AS DECIMAL(12,2)), 0),
-                0
-            ) AS cost_price
-        ");
+                ) AS cost_price
+            ");
 
-        $query->selectRaw("
-            CASE
-                WHEN EXISTS (
-                    SELECT 1
-                    FROM purchase_items pi
-                    WHERE pi.product_id = products.id AND pi.price > 0 AND pi.qty > 0
-                    {$purchaseDateFilter}
-                ) OR EXISTS (
-                    SELECT 1
-                    FROM inward_gatepass_items igi
-                    INNER JOIN inward_gatepasses ig ON ig.id = igi.inward_gatepass_id
-                    WHERE igi.product_id = products.id
-                      AND igi.price > 0
-                      AND igi.qty > 0
-                      AND ig.status = 'linked'
-                      AND ig.bill_status = 'billed'
-                      {$inwardDateFilter}
-                ) THEN 'Avg Purchase'
-                WHEN NULLIF(CAST(products.wholesale_price AS DECIMAL(12,2)), 0) IS NOT NULL THEN 'Wholesale'
-                ELSE 'N/A'
-            END AS price_source
-        ");
+            $query->selectRaw("
+                CASE
+                    WHEN COALESCE(p_agg.total_qty, 0) > 0 OR COALESCE(ig_agg.total_qty, 0) > 0 THEN 'Avg Purchase'
+                    WHEN NULLIF(CAST(products.wholesale_price AS DECIMAL(12,2)), 0) IS NOT NULL THEN 'Wholesale'
+                    ELSE 'N/A'
+                END AS price_source
+            ");
         }
 
         if ($search) {
@@ -256,45 +207,35 @@ class WarehouseStockController extends Controller
             $this->applyUnitFilter($query, $unit);
         }
 
-        $shopSub = DB::table('stocks')
-            ->selectRaw('COALESCE(SUM(qty), 0)')
-            ->whereColumn('product_id', 'products.id');
-
-        if ($type === 'warehouse' || is_numeric($type)) {
-            $shopSub->whereRaw('1 = 0');
-        }
-
         if ($startDate && $endDate) {
             $query->whereBetween('products.created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59']);
         }
 
-        $query->selectSub($shopSub, 'shop_stock');
-
-        $whSub = DB::table('warehouse_stocks')
-            ->selectRaw('COALESCE(SUM(quantity), 0)')
-            ->whereColumn('product_id', 'products.id');
-
-        if ($type === 'shop') {
-            $whSub->whereRaw('1 = 0');
-        } elseif (is_numeric($type)) {
-            $whSub->where('warehouse_id', $type);
+        if ($type === 'warehouse' || is_numeric($type)) {
+            $query->selectRaw('0 as shop_stock');
+        } else {
+            $shopAgg = DB::table('stocks')
+                ->selectRaw('product_id, COALESCE(SUM(qty), 0) as shop_qty')
+                ->groupBy('product_id');
+            $query->leftJoinSub($shopAgg, 's_agg', 's_agg.product_id', '=', 'products.id')
+                ->selectRaw('COALESCE(s_agg.shop_qty, 0) as shop_stock');
         }
 
-        $query->selectSub($whSub, 'warehouse_stock');
-
-        $whNameSub = DB::table('warehouse_stocks')
-            ->join('warehouses', 'warehouse_stocks.warehouse_id', '=', 'warehouses.id')
-            ->select('warehouses.warehouse_name')
-            ->whereColumn('product_id', 'products.id');
-
         if ($type === 'shop') {
-            $whNameSub->whereRaw('1 = 0');
-        } elseif (is_numeric($type)) {
-            $whNameSub->where('warehouse_id', $type);
-        }
+            $query->selectRaw('0 as warehouse_stock, NULL as warehouse_name');
+        } else {
+            $whAgg = DB::table('warehouse_stocks')
+                ->leftJoin('warehouses', 'warehouse_stocks.warehouse_id', '=', 'warehouses.id')
+                ->selectRaw('warehouse_stocks.product_id, COALESCE(SUM(warehouse_stocks.quantity), 0) as wh_qty, MIN(warehouses.warehouse_name) as warehouse_name')
+                ->groupBy('warehouse_stocks.product_id');
 
-        $whNameSub->limit(1);
-        $query->selectSub($whNameSub, 'warehouse_name');
+            if (is_numeric($type)) {
+                $whAgg->where('warehouse_stocks.warehouse_id', $type);
+            }
+
+            $query->leftJoinSub($whAgg, 'wh_agg', 'wh_agg.product_id', '=', 'products.id')
+                ->selectRaw('COALESCE(wh_agg.wh_qty, 0) as warehouse_stock, wh_agg.warehouse_name as warehouse_name');
+        }
 
         if ($type === 'shop') {
             $query->whereExists(function ($q) {
