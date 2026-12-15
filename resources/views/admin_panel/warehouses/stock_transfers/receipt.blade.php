@@ -310,7 +310,7 @@
     }
 
     @page {
-      size: 80mm auto;
+      size: 80mm 2000mm;
       margin: 0;
     }
 
