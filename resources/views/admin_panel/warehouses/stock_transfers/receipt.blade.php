@@ -27,7 +27,7 @@
     .receipt {
       max-width: 58mm;
       /* 🔥 thermal safe */
-      padding: 0 1mm;
+      padding: 2mm 3mm;
     }
 
     /* ===== TABLE FIX ===== */
@@ -338,16 +338,8 @@
       .receipt {
         width: 100%;
         max-width: 58mm;
-        padding: 0 1mm;
+        padding: 2mm 3mm;
         margin: 0;
-      }
-
-      tr,
-      p,
-      .summary-box,
-      .footer {
-        break-inside: avoid;
-        page-break-inside: avoid;
       }
     }
 
