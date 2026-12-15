@@ -25,9 +25,9 @@
     }
 
     .receipt {
-      max-width: 58mm;
-      /* 🔥 thermal safe */
-      padding: 2mm 3mm;
+      max-width: 80mm;
+      /* 🔥 thermal safe (POS-80) */
+      padding: 3mm 4mm;
     }
 
     /* ===== TABLE FIX ===== */
@@ -310,7 +310,7 @@
     }
 
     @page {
-      size: 58mm auto;
+      size: 80mm auto;
       margin: 0;
     }
 
@@ -322,7 +322,7 @@
 
       html,
       body {
-        width: 58mm;
+        width: 80mm;
         height: auto !important;
         margin: 0 !important;
         padding: 0 !important;
@@ -330,15 +330,15 @@
 
       .page {
         display: block !important;
-        width: 58mm;
+        width: 80mm;
         padding: 0;
         margin: 0;
       }
 
       .receipt {
         width: 100%;
-        max-width: 58mm;
-        padding: 2mm 3mm;
+        max-width: 80mm;
+        padding: 3mm 4mm;
         margin: 0;
       }
     }
