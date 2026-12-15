@@ -422,7 +422,7 @@
                 <div class="row mb-3">
                     <div class="col-md-6">
                         <label class="form-label fw-bold">Customer:</label>
-                        <select name="customer" class="form-control form-control-sm" required>
+                        <select name="customer" id="customerSelect" class="form-control form-control-sm" required>
                             <option value="Walk-in Customer">Walk-in Customer</option>
                             @foreach ($Customer as $c)
                             <option value="{{ $c->id }}">{{ $c->customer_name }}</option>
@@ -1681,6 +1681,16 @@
         }
         
         isSubmitting = true;
+    });
+
+    $(document).ready(function() {
+        if ($.fn.select2) {
+            $('#customerSelect').select2({
+                placeholder: 'Select Customer',
+                allowClear: false,
+                width: '100%'
+            });
+        }
     });
 
 </script>
