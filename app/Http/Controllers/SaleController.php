@@ -416,9 +416,28 @@ class SaleController extends Controller
             // Fetch Products keyed by ID
             $productsMap = \App\Models\Product::whereIn('id', $unique_product_ids)->get()->keyBy('id');
             
-            // Fetch Stocks keyed by product_id
-            // Using logic from loop: we need stock for each product
-            $stocksMap = \App\Models\Stock::whereIn('product_id', $unique_product_ids)->get()->keyBy('product_id');
+            // Determine if selected customer is a Wholesaler
+            $isWholesaler = false;
+            if (!empty($request->customer) && $request->customer !== 'Walk-in Customer') {
+                $customerModel = \App\Models\Customer::find($request->customer);
+                if ($customerModel && strcasecmp(trim((string) $customerModel->customer_category), 'Wholesaler') === 0) {
+                    $isWholesaler = true;
+                }
+            }
+
+            // Fetch Stocks keyed by product_id (shop stock) or WarehouseStocks grouped by product_id (warehouse stock)
+            $stocksMap = collect();
+            $warehouseStocksMap = collect();
+            if ($action === 'sale') {
+                if ($isWholesaler) {
+                    $warehouseStocksMap = \App\Models\WarehouseStock::whereIn('product_id', $unique_product_ids)
+                        ->orderByDesc('quantity')
+                        ->get()
+                        ->groupBy('product_id');
+                } else {
+                    $stocksMap = \App\Models\Stock::whereIn('product_id', $unique_product_ids)->get()->keyBy('product_id');
+                }
+            }
 
             foreach ($product_ids as $index => $product_id) {
                 $qty   = isset($quantities[$index]) ? $quantities[$index] : 0;
@@ -450,16 +469,45 @@ class SaleController extends Controller
 
                 // Only Sale updates stock
                 if ($action === 'sale') {
-                    $stock = $stocksMap[$product_id] ?? null;
-                    if ($stock) {
-                        $stock->qty = $stock->qty - $qty;
-                        // $stock->save(); // Optimized: Batch save outside loop
+                    if ($isWholesaler) {
+                        $whRows = $warehouseStocksMap[$product_id] ?? collect();
+                        if ($whRows->isNotEmpty()) {
+                            $remaining = $qty;
+                            foreach ($whRows as $whStock) {
+                                if ($remaining <= 0) {
+                                    break;
+                                }
+                                if ($whStock->quantity > 0) {
+                                    $deduct = min($whStock->quantity, $remaining);
+                                    $whStock->quantity -= $deduct;
+                                    $remaining -= $deduct;
+                                }
+                            }
+                            if ($remaining > 0) {
+                                $firstWh = $whRows->first();
+                                $firstWh->quantity -= $remaining;
+                            }
+                        } else {
+                            $defaultWarehouseId = \App\Models\Warehouse::value('id') ?? 1;
+                            $newWhStock = \App\Models\WarehouseStock::create([
+                                'warehouse_id' => $defaultWarehouseId,
+                                'product_id'   => $product_id,
+                                'quantity'     => -$qty,
+                            ]);
+                            $warehouseStocksMap[$product_id] = collect([$newWhStock]);
+                        }
                     } else {
-                        $newStock = \App\Models\Stock::create([
-                            'product_id' => $product_id,
-                            'qty'        => -$qty,
-                        ]);
-                        $stocksMap[$product_id] = $newStock;
+                        $stock = $stocksMap[$product_id] ?? null;
+                        if ($stock) {
+                            $stock->qty = $stock->qty - $qty;
+                            // $stock->save(); // Optimized: Batch save outside loop
+                        } else {
+                            $newStock = \App\Models\Stock::create([
+                                'product_id' => $product_id,
+                                'qty'        => -$qty,
+                            ]);
+                            $stocksMap[$product_id] = $newStock;
+                        }
                     }
                 }
 
@@ -558,6 +606,13 @@ class SaleController extends Controller
             foreach ($stocksMap as $s) {
                 if ($s->isDirty()) {
                     $s->save();
+                }
+            }
+            foreach ($warehouseStocksMap as $whRows) {
+                foreach ($whRows as $wh) {
+                    if ($wh->isDirty()) {
+                        $wh->save();
+                    }
                 }
             }
 
