@@ -224,6 +224,59 @@
                     </div>
                 </div>
                 @endif
+
+                <div class="card pc-card mt-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-0">Dynamic Report Cutoff (Report-wise Data Hide)</h5>
+                            <small class="text-muted">Chose ki gayi reports mein End Date tak ka data hide ho jayega (period_viewer role ko phir bhi sara data show hoga).</small>
+                        </div>
+                        <span class="badge {{ $reportCutoff->is_active ? 'bg-success' : 'bg-secondary' }}">
+                            {{ $reportCutoff->is_active ? 'Active' : 'Inactive' }}
+                        </span>
+                    </div>
+                    <div class="card-body">
+                        <form action="{{ route('period.closing.report_cutoff') }}" method="POST">
+                            @csrf
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Common End Date (Cutoff Date)</label>
+                                    <input type="date" name="cutoff_end_date" class="form-control"
+                                           value="{{ old('cutoff_end_date', $reportCutoff->cutoff_end_date?->format('Y-m-d')) }}">
+                                    <small class="text-muted">Is date aur is se pehle ka data selected reports se hide hoga.</small>
+                                </div>
+                                <div class="col-md-4 d-flex align-items-center">
+                                    <div class="form-check form-switch mt-3">
+                                        <input class="form-check-input" type="checkbox" id="cutoff_is_active" name="is_active" value="1"
+                                               {{ old('is_active', $reportCutoff->is_active) ? 'checked' : '' }}>
+                                        <label class="form-check-label fw-semibold" for="cutoff_is_active">Enable Report Cutoff</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <label class="form-label fw-semibold">Select Reports to Hide Data:</label>
+                            <div class="row g-2 mb-3">
+                                @php
+                                    $selectedReports = old('enabled_reports', $reportCutoff->enabled_reports ?? []);
+                                @endphp
+                                @foreach($availableReports as $key => $label)
+                                    <div class="col-md-6">
+                                        <div class="form-check border rounded p-2 ps-4">
+                                            <input class="form-check-input" type="checkbox"
+                                                   name="enabled_reports[]"
+                                                   value="{{ $key }}"
+                                                   id="report_{{ $key }}"
+                                                   {{ in_array($key, $selectedReports, true) ? 'checked' : '' }}>
+                                            <label class="form-check-label" for="report_{{ $key }}">{{ $label }}</label>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+
+                            <button type="submit" class="btn btn-primary">Save Report Cutoff Settings</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

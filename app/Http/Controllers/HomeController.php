@@ -57,6 +57,21 @@ class HomeController extends Controller
             }
         }
 
+        $cutoff = \App\Services\PeriodClosing\ReportCutoff::getCutoffEndDate('system_reports');
+        if ($cutoff) {
+            $minStart = $cutoff->copy()->addDay()->toDateString();
+            if (!$startDate || $startDate < $minStart) {
+                $startDate = $minStart;
+            }
+            if (!$endDate) {
+                $endDate = date('Y-m-d');
+            }
+            if ($endDate < $minStart) {
+                $endDate = $cutoff->toDateString();
+                $startDate = $minStart;
+            }
+        }
+
         $categoryCount = DB::table('categories')->count();
         $subcategoryCount = DB::table('subcategories')->count();
         $productCount = DB::table('products')->count();

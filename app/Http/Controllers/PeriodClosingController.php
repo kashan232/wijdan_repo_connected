@@ -7,6 +7,7 @@ use App\Models\PeriodClosingSetting;
 use App\Models\User;
 use App\Services\PeriodClosing\PeriodClosingService;
 use App\Services\PeriodClosing\PeriodLock;
+use App\Services\PeriodClosing\ReportCutoff;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,8 +26,10 @@ class PeriodClosingController extends Controller
         $settings = PeriodClosingSetting::instance();
         $summary = $this->closingService->getSummary();
         $hasPassword = $settings->hasClosingPassword();
+        $reportCutoff = ReportCutoff::getSettings();
+        $availableReports = ReportCutoff::REPORTS;
 
-        return view('admin_panel.period_closing.index', compact('settings', 'summary', 'hasPassword'));
+        return view('admin_panel.period_closing.index', compact('settings', 'summary', 'hasPassword', 'reportCutoff', 'availableReports'));
     }
 
     public function unlockForm()
@@ -158,5 +161,29 @@ class PeriodClosingController extends Controller
         } catch (\RuntimeException $e) {
             return back()->withErrors(['closing_date' => $e->getMessage()])->withInput();
         }
+    }
+
+    public function saveReportCutoff(Request $request)
+    {
+        $validKeys = array_keys(ReportCutoff::REPORTS);
+
+        $request->validate([
+            'cutoff_end_date' => 'nullable|date',
+            'enabled_reports' => 'nullable|array',
+            'enabled_reports.*' => 'in:' . implode(',', $validKeys),
+            'is_active' => 'nullable|boolean',
+        ]);
+
+        $cutoff = ReportCutoff::getSettings();
+        $cutoff->update([
+            'cutoff_end_date' => $request->cutoff_end_date ?: null,
+            'enabled_reports' => $request->input('enabled_reports', []),
+            'is_active' => $request->boolean('is_active'),
+            'updated_by' => Auth::id(),
+        ]);
+
+        ReportCutoff::clearCache();
+
+        return back()->with('success', 'Dynamic Report Cutoff settings save ho gayi hain.');
     }
 }

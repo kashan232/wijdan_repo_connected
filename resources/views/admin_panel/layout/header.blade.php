@@ -44,6 +44,41 @@
                         <a href="{{ url('/home') }}" class="nav-link"><i
                                 class="menu_icon feather ft-home"></i><span class="menu-title">Dashboard</span></a>
                     </li>
+                    @if(auth()->user()->hasAnyPermission(['Item Stock Report', 'Purchase Report', 'Sale Report', 'Niaz Report', 'Sale Bonus Report', 'System Reports', 'Expense Report']))
+                    <li class="nav-item">
+                        <a href="#" class="nav-link">
+                            <i class="menu_icon feather ft-clipboard"></i>
+                            <span class="menu-title">Reports</span>
+                            <i class="menu-arrow"></i>
+                        </a>
+                        <div class="submenu">
+                            <ul class="submenu-item">
+                                @can('Item Stock Report')
+                                <li><a href="{{ route('report.item_stock') }}"><i class="fa-solid fa-users"></i> Item Stock Report</a></li>
+                                @endcan
+                                @can('Purchase Report')
+                                <li><a href="{{ route('report.purchase') }}"><i class="fa-solid fa-users"></i> Purchase Report</a></li>
+                                @endcan
+                                @can('Sale Report')
+                                <li><a href="{{ route('report.sale') }}"><i class="fa-solid fa-users"></i> Sale Report</a></li>
+                                <li><a href="{{ route('report.sale.category') }}"><i class="fa-solid fa-users"></i> Sale Report Category</a></li>
+                                @endcan
+                                @can('Niaz Report')
+                                <li><a href="{{ route('report.niaz') }}"><i class="fa-solid fa-users"></i> Niaz Report</a></li>
+                                @endcan
+                                @can('Sale Bonus Report')
+                                <li><a href="{{ route('report.sale.bonus') }}"><i class="fa-solid fa-users"></i> Sale Bonus Report</a></li>
+                                @endcan
+                                @can('System Reports')
+                                <li><a href="{{ route('System.Reports') }}"><i class="fa-solid fa-users"></i> System Reports</a></li>
+                                @endcan
+                                @can('Expense Report')
+                                <li><a href="{{ route('expense.vocher') }}"><i class="fa-solid fa-users"></i> Expense Report</a></li>
+                                @endcan
+                            </ul>
+                        </div>
+                    </li>
+                    @endif
                     @else
                     <li class="nav-item">
                         <a href="{{ url('/home') }}" class="nav-link"><i
@@ -474,6 +509,14 @@
                                     </a>
                                 </li>
                                 @endcan
+
+                                @role('Super Admin')
+                                <li>
+                                    <a href="{{ route('report.cutoff.index') }}">
+                                        <i class="fa-solid fa-lock"></i> Dynamic Report Cutoff
+                                    </a>
+                                </li>
+                                @endrole
 
                             </ul>
                         </div>

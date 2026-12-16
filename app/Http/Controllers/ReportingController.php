@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\VendorPayment;
 use App\Services\PeriodClosing\PeriodLock;
+use App\Services\PeriodClosing\ReportCutoff;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -143,6 +144,7 @@ class ReportingController extends Controller
         if ($startDate) {
             $inwardsPeriodQuery->where('inward_gatepasses.gatepass_date', '>=', $startDate);
         }
+        ReportCutoff::apply($inwardsPeriodQuery, 'item_stock', 'inward_gatepasses.gatepass_date');
         $inwardsPeriodMap = $inwardsPeriodQuery->select('product_id', DB::raw('SUM(qty) as total'))
             ->groupBy('product_id')->pluck('total', 'product_id')->toArray();
 
@@ -156,6 +158,7 @@ class ReportingController extends Controller
         if ($startDate) {
             $purchasesPeriodQuery->where('purchases.purchase_date', '>=', $startDate);
         }
+        ReportCutoff::apply($purchasesPeriodQuery, 'item_stock', 'purchases.purchase_date');
         $purchasesPeriod = $purchasesPeriodQuery->select('purchase_items.product_id', DB::raw('SUM(purchase_items.qty) as total'))
             ->groupBy('purchase_items.product_id')->pluck('total', 'product_id')->toArray();
 
@@ -169,6 +172,7 @@ class ReportingController extends Controller
         if ($startDate) {
             $pReturnsPeriodQuery->where('purchase_returns.return_date', '>=', $startDate);
         }
+        ReportCutoff::apply($pReturnsPeriodQuery, 'item_stock', 'purchase_returns.return_date');
         $pReturnsPeriod = $pReturnsPeriodQuery->select('purchase_return_items.product_id', DB::raw('SUM(purchase_return_items.qty) as total'))
             ->groupBy('purchase_return_items.product_id')->pluck('total', 'product_id')->toArray();
 
@@ -185,6 +189,7 @@ class ReportingController extends Controller
         if ($startDateTime) {
             $salesPeriodQuery->where('created_at', '>=', $startDateTime);
         }
+        ReportCutoff::apply($salesPeriodQuery, 'item_stock', 'created_at', true);
         $salesPeriod = $salesPeriodQuery->select('product_code', 'qty')->get();
         
         $soldPeriodMap = array_fill_keys($productCodes, 0);
@@ -211,6 +216,7 @@ class ReportingController extends Controller
         if ($startDateTime) {
             $srPeriodQuery->where('created_at', '>=', $startDateTime);
         }
+        ReportCutoff::apply($srPeriodQuery, 'item_stock', 'created_at', true);
         $srPeriod = $srPeriodQuery->select('product_code', 'qty')->get();
 
         $srPeriodMap = array_fill_keys($productCodes, 0);
@@ -340,6 +346,7 @@ class ReportingController extends Controller
         if ($startDate && $endDate) {
             $purchaseQuery->whereBetween('purchases.purchase_date', [$startDate, $endDate]);
         }
+        ReportCutoff::apply($purchaseQuery, 'purchase', 'purchases.purchase_date');
 
         /* ================= INWARD AS PURCHASE ================= */
         $inwardQuery = PeriodLock::applyOpenPeriodFilter(
@@ -375,6 +382,7 @@ class ReportingController extends Controller
         if ($startDate && $endDate) {
             $inwardQuery->whereBetween('inward_gatepasses.gatepass_date', [$startDate, $endDate]);
         }
+        ReportCutoff::apply($inwardQuery, 'purchase', 'inward_gatepasses.gatepass_date');
 
         /* ================= UNION ================= */
         $data = $purchaseQuery
@@ -446,6 +454,7 @@ class ReportingController extends Controller
                 );
 
             $isSuperAdmin = auth()->check() && auth()->user()->hasRole('Super Admin');
+            ReportCutoff::apply($query, 'sale', 'sales.created_at', true);
             if ($start && $end) {
                 $startLimit = $start . ' 00:00:00';
                 if (!$isSuperAdmin && $startLimit < '2026-10-01 00:00:00') {
@@ -575,6 +584,7 @@ class ReportingController extends Controller
                 );
 
             $isSuperAdmin = auth()->check() && auth()->user()->hasRole('Super Admin');
+            ReportCutoff::apply($query, 'sale', 'sales.created_at', true);
             if ($start && $end) {
                 $startLimit = $start . ' 00:00:00';
                 if (!$isSuperAdmin && $startLimit < '2026-10-01 00:00:00') {
@@ -704,6 +714,7 @@ class ReportingController extends Controller
                 );
 
             $isSuperAdmin = auth()->check() && auth()->user()->hasRole('Super Admin');
+            ReportCutoff::apply($query, 'sale', 'sales.created_at', true);
             if ($start && $end) {
                 $startLimit = $start . ' 00:00:00';
                 if (!$isSuperAdmin && $startLimit < '2026-10-01 00:00:00') {
@@ -835,6 +846,7 @@ class ReportingController extends Controller
                 )
                 ->when($start && $end, function ($q) use ($start, $end) {
                     $isSuperAdmin = auth()->check() && auth()->user()->hasRole('Super Admin');
+                    ReportCutoff::apply($q, 'sale_category', 'sales.created_at', true);
                     $startLimit = $start . ' 00:00:00';
                     if (!$isSuperAdmin && $startLimit < '2026-10-01 00:00:00') {
                         $startLimit = '2026-10-01 00:00:00';
@@ -843,6 +855,7 @@ class ReportingController extends Controller
                 })
                 ->when(!$start && !$end, function ($q) {
                     $isSuperAdmin = auth()->check() && auth()->user()->hasRole('Super Admin');
+            ReportCutoff::apply($query, 'sale', 'sales.created_at', true);
                     if (!$isSuperAdmin) {
                         $q->where('sales.created_at', '>=', '2026-10-01 00:00:00');
                     }
@@ -1575,6 +1588,7 @@ class ReportingController extends Controller
         $query = PeriodLock::applyOpenPeriodFilter(
             ExpenseVoucher::with(['accountHeadType', 'partyAccount'])
         );
+        ReportCutoff::apply($query, 'expense_voucher', 'date');
 
         if ($request->filled('account_heads') && !in_array('all', (array) $request->account_heads)) {
             $query->whereIn('type', (array) $request->account_heads);
