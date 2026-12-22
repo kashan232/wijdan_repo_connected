@@ -81,6 +81,10 @@
                         <label class="form-label fw-bold">Reference #</label>
                         <input type="text" name="reference" class="form-control form-control-sm" value="{{ $sale->reference }}">
                     </div>
+                    <div class="col-md-12 mt-2">
+                        <label class="form-label fw-bold">Description</label>
+                        <input type="text" name="description" class="form-control form-control-sm" placeholder="Enter description (optional)">
+                    </div>
                 </div>
 
                 <!-- ===== UPPER: Sale Items with checkboxes ===== -->

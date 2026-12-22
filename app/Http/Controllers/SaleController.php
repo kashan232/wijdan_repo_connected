@@ -525,6 +525,7 @@ class SaleController extends Controller
             // --- Fill common fields ---
             $model->customer             = $request->customer;
             $model->reference            = $request->reference;
+            $model->description          = $request->description ?? null;
             $model->product              = implode(',', $combined_product_ids);
             $model->product_code         = implode(',', $combined_codes);
             $model->brand                = implode(',', $combined_brands);
@@ -1158,6 +1159,7 @@ class SaleController extends Controller
             $saleReturn->sale_id = $saleId;
             $saleReturn->customer = $request->customer;
             $saleReturn->reference = $request->reference;
+            $saleReturn->description = $request->description ?? null;
             $saleReturn->product = implode(',', $combined_products);
             $saleReturn->product_code = implode(',', $combined_codes);
             $saleReturn->brand = implode(',', $combined_brands);
@@ -1979,6 +1981,7 @@ class SaleController extends Controller
 
             $sale->customer            = $request->customer;
             $sale->reference           = $request->reference;
+            $sale->description         = $request->description ?? null;
             $sale->product             = implode(',', $combined_products);
             $sale->product_code        = implode(',', $combined_codes);
             $sale->brand               = implode(',', $combined_brands);

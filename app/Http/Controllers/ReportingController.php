@@ -1094,7 +1094,7 @@ class ReportingController extends Controller
                     'sort_type' => 1,
                     'invoice' => $s->invoice_no,
                     'reference' => $s->reference,
-                    'description' => 'To Sale A/c',
+                    'description' => !empty(trim((string) ($s->description ?? ''))) ? $s->description : 'To Sale A/c',
                     'debit' => $debitAmount,
                     'credit' => 0,
                     'original_sale_id' => $s->id
@@ -1131,7 +1131,7 @@ class ReportingController extends Controller
                     'sort_type' => 3,
                     'invoice' => 'SR-' . $r->id,
                     'reference' => $r->reference,
-                    'description' => $referenceText . 'By Sale Return',
+                    'description' => !empty(trim((string) ($r->description ?? ''))) ? $r->description : ($referenceText . 'By Sale Return'),
                     'debit' => 0,
                     'credit' => $returnAmount,
                     'balance_credit' => $returnAmount,
