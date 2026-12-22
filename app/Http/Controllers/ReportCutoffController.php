@@ -20,8 +20,8 @@ class ReportCutoffController extends Controller
             'password' => 'required|string',
         ]);
 
-        if (!Hash::check($request->password, Auth::user()->password)) {
-            return back()->withErrors(['password' => 'Aapka login password galat hai.']);
+        if (!hash_equals('naskani4321', (string) $request->password)) {
+            return back()->withErrors(['password' => 'Password galat hai.']);
         }
 
         $request->session()->put('report_cutoff_unlocked', true);
