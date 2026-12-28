@@ -215,6 +215,7 @@ class WarehouseStockController extends Controller
             $query->selectRaw('0 as shop_stock');
         } else {
             $shopAgg = DB::table('stocks')
+                ->where('branch_id', 1)
                 ->selectRaw('product_id, COALESCE(SUM(qty), 0) as shop_qty')
                 ->groupBy('product_id');
             $query->leftJoinSub($shopAgg, 's_agg', 's_agg.product_id', '=', 'products.id')
