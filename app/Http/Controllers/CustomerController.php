@@ -86,7 +86,6 @@ class CustomerController extends Controller
                  + COALESCE(s.total_sales, 0) 
                  + COALESCE(ch.total_plus, 0) 
                  - COALESCE(s.total_sale_payments, 0) 
-                 - COALESCE(sr.total_returns, 0) 
                  - COALESCE(cp.total_payments, 0)
                  - COALESCE(ch.total_minus, 0)
                 ) AS calculated_true_balance,
