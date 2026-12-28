@@ -32,6 +32,7 @@ class VendorController extends Controller
         $prConditions = [];
         $irConditions = [];
         $vpConditions = [];
+        $vbConditions = [];
 
         if ($startDate) {
             $pConditions[] = "purchase_date >= '$startDate'";
@@ -39,6 +40,7 @@ class VendorController extends Controller
             $prConditions[] = "return_date >= '$startDate'";
             $irConditions[] = "return_date >= '$startDate'";
             $vpConditions[] = "payment_date >= '$startDate'";
+            $vbConditions[] = "delivery_date >= '$startDate'";
         }
 
         if ($endDate) {
@@ -47,6 +49,7 @@ class VendorController extends Controller
             $prConditions[] = "return_date <= '$endDate'";
             $irConditions[] = "return_date <= '$endDate'";
             $vpConditions[] = "payment_date <= '$endDate'";
+            $vbConditions[] = "delivery_date <= '$endDate'";
         }
 
         $pWhere = !empty($pConditions) ? "WHERE " . implode(' AND ', $pConditions) : "";
@@ -54,6 +57,7 @@ class VendorController extends Controller
         $prWhere = !empty($prConditions) ? "WHERE " . implode(' AND ', $prConditions) : "";
         $irWhere = !empty($irConditions) ? "WHERE " . implode(' AND ', $irConditions) : "";
         $vpWhere = !empty($vpConditions) ? "WHERE " . implode(' AND ', $vpConditions) : "";
+        $vbWhere = !empty($vbConditions) ? "WHERE " . implode(' AND ', $vbConditions) : "";
 
         $priorExpr = "v.opening_balance";
         $priorJoins = "";
@@ -62,6 +66,7 @@ class VendorController extends Controller
             $priorExpr = "(v.opening_balance 
                 + COALESCE(prior_p.total, 0) 
                 + COALESCE(prior_ig.total, 0) 
+                + COALESCE(prior_vb.total, 0) 
                 - (COALESCE(prior_pr.total, 0) + COALESCE(prior_ir.total, 0)) 
                 - COALESCE(prior_vp.total, 0)
             )";
@@ -69,6 +74,7 @@ class VendorController extends Controller
             $priorJoins = "
                 LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total FROM purchases WHERE purchase_date < '$startDate' GROUP BY vendor_id) prior_p ON prior_p.vendor_id = v.id
                 LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total FROM inward_gatepasses WHERE bill_status = 'billed' AND gatepass_date < '$startDate' GROUP BY vendor_id) prior_ig ON prior_ig.vendor_id = v.id
+                LEFT JOIN (SELECT vendor_id, SUM(amount) AS total FROM vendor_bilties WHERE delivery_date < '$startDate' GROUP BY vendor_id) prior_vb ON prior_vb.vendor_id = v.id
                 LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total FROM purchase_returns WHERE return_date < '$startDate' GROUP BY vendor_id) prior_pr ON prior_pr.vendor_id = v.id
                 LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total FROM inward_returns WHERE return_date < '$startDate' GROUP BY vendor_id) prior_ir ON prior_ir.vendor_id = v.id
                 LEFT JOIN (SELECT vendor_id, SUM(amount) AS total FROM vendor_payments WHERE payment_date < '$startDate' GROUP BY vendor_id) prior_vp ON prior_vp.vendor_id = v.id
@@ -89,6 +95,7 @@ class VendorController extends Controller
                     $priorExpr
                     + COALESCE(p.total_purchase, 0) 
                     + COALESCE(ig.total_inward, 0) 
+                    + COALESCE(vb.total_bilty, 0) 
                     - (COALESCE(pr.total_pur_return, 0) + COALESCE(ir.total_inward_return, 0)) 
                     - COALESCE(vp.total_payment, 0)
                 ) AS calculated_true_balance,
@@ -98,6 +105,7 @@ class VendorController extends Controller
             $priorJoins
             LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total_purchase FROM purchases $pWhere GROUP BY vendor_id) p ON p.vendor_id = v.id
             LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total_inward FROM inward_gatepasses $igWhere GROUP BY vendor_id) ig ON ig.vendor_id = v.id
+            LEFT JOIN (SELECT vendor_id, SUM(amount) AS total_bilty FROM vendor_bilties $vbWhere GROUP BY vendor_id) vb ON vb.vendor_id = v.id
             LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total_pur_return FROM purchase_returns $prWhere GROUP BY vendor_id) pr ON pr.vendor_id = v.id
             LEFT JOIN (SELECT vendor_id, SUM(net_amount) AS total_inward_return FROM inward_returns $irWhere GROUP BY vendor_id) ir ON ir.vendor_id = v.id
             LEFT JOIN (SELECT vendor_id, SUM(amount) AS total_payment FROM vendor_payments $vpWhere GROUP BY vendor_id) vp ON vp.vendor_id = v.id
