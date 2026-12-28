@@ -215,7 +215,7 @@
                                                 <div class="col-sm-4">
                                                     <label class="form-label">Stock</label>
                                                     <input type="number" name="Stock" class="form-control"
-                                                        value="{{ $product->initial_stock }}" step="any">
+                                                        value="{{ $product->stock->qty ?? $product->initial_stock }}" step="any">
                                                 </div>
 
                                                 <!-- Alert Quantity -->
